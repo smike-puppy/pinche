@@ -85,11 +85,29 @@ public class AccountHandler {
     public ResponseVO<AccountVO> modifyPassword(AccountVO accountVO) {
         //获取当前登录用户的id
         String userid = accountVO.getCurrentUserId();
+        if(StringUtils.isEmpty(userid)){
+            throw new BusinessRuntimeException(BusinessErrors.AUTHENTICATION_ERROR);
+        }
+        if(StringUtils.isAnyEmpty(accountVO.getPassword(),accountVO.getNewPassword())){
+            throw  new BusinessRuntimeException(BusinessErrors.PARAM_CANNOT_EMPTY,"密码不能为空");
+        }
         //TODO:任务1-修改密码-1day
         //获取当前用户在数据库里的信息
-        //旧密码加密，对比数据库，防止输入错误
-        //新密码加密，对比旧密码，不允许相同
-        //校验通过，将新密码写入数据库，修改成功
+        AccountPO accountPO=accountAPIService.getAccountByID(userid);
+        if(accountPO==null){
+            throw new BusinessRuntimeException(BusinessErrors.DATA_NOT_EXIST);
+        }
+        String originalPassword=accountPO.getPassword();
+        String oldPassword=CommonsUtils.encodeMD5(accountVO.getPassword());
+        String newPassword=CommonsUtils.encodeMD5(accountVO.getNewPassword());
+       if(!oldPassword.equals(originalPassword)){
+           throw new BusinessRuntimeException(BusinessErrors.DATA_STATUS_ERROR,"旧密码与原密码不符");
+       }
+       if(newPassword.equals(oldPassword)){
+           throw new BusinessRuntimeException(BusinessErrors.DATA_STATUS_ERROR,"新密码不能与旧密码相同");
+       }
+       accountPO.setPassword(newPassword);
+       accountAPIService.update(accountPO);
 
 
         return ResponseVO.success(null, "修改密码成功");
