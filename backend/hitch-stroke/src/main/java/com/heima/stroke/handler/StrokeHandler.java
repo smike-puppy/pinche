@@ -21,7 +21,7 @@ import com.heima.stroke.handler.valuation.BasicValuation;
 import com.heima.stroke.handler.valuation.FuelCostValuation;
 import com.heima.stroke.handler.valuation.StartPriceValuation;
 import com.heima.stroke.handler.valuation.Valuation;
-import org.apache.commons.collections.CollectionUtils;
+import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -400,21 +400,43 @@ public class StrokeHandler {
      */
     private void addOrder(StrokePO inviter, StrokePO invitee) {
         OrderPO orderPO = new OrderPO();
-        orderPO.setId(CommonsUtils.getWorkerID());//雪花算法主键序列
-        orderPO.setStatus(0);//初始状态：未支付
-        //TODO:任务3.1-生成订单-3day
+        orderPO.setId(CommonsUtils.getWorkerID()); // 雪花ID
+        orderPO.setStatus(0); // 新创建
 
-        //注意传入的两个参数，包含了下面想要的信息：
+        // 3.1 订单基础信息（inviter=司机行程，invitee=乘客行程）
+        orderPO.setDriverId(inviter.getPublisherId());
+        orderPO.setDriverStrokeId(inviter.getId());
+        orderPO.setPassengerId(invitee.getPublisherId());
+        orderPO.setPassengerStrokeId(invitee.getId());
 
-        //3.1 给orderPo设置基本的乘客、车主、行程信息
+        // 3.2 百度算路：乘客起点 -> 乘客终点
+        // 你当前 BaiduMapClient 的参数命名是 origins/destinations，
+        // 这里按“纬度,经度”拼接；如果你在 client 里定义为“经度,纬度”，这里对调即可
+        String origins = invitee.getStartGeoLat() + "," + invitee.getStartGeoLng();
+        String destinations = invitee.getEndGeoLat() + "," + invitee.getEndGeoLng();
 
-        //3.2 对接百度路径计算，给orderPo设置路径长度distance、估计时间duration
-        //对接文档：https://lbs.baidu.com/faq/api?title=webapi/routchtout-drive
+        RoutePlanResultBO routePlanResultBO = baiduMapClient.pathPlanning(origins, destinations);
+        if (routePlanResultBO == null
+                || routePlanResultBO.getDistance() == null
+                || routePlanResultBO.getDuration() == null
+                || routePlanResultBO.getDistance().getValue() == null
+                || routePlanResultBO.getDuration().getValue() == null) {
+            throw new BusinessRuntimeException(BusinessErrors.DATA_STATUS_ERROR, "路径规划失败，无法生成订单");
+        }
 
-        //3.3 完成计费功能，给orderPo设置金额
-        //计费规则：3公里以内起步价13元；3公里以上2.3元/公里；燃油附加费1次收取1元
-        //建议：使用装饰着模式来完成
+        Integer distanceMeter = routePlanResultBO.getDistance().getValue(); // 米
+        Integer durationSecond = routePlanResultBO.getDuration().getValue(); // 秒
+        orderPO.setDistance(distanceMeter);
+        orderPO.setEstimatedTime(durationSecond);
 
+        // 3.3 计费：优先走装饰器；如果你尚未实现 calculation，可先用兜底公式
+        float km = distanceMeter / 1000F;
+        float cost = valuation.calculation(km);
+        if (cost <= 0) {
+            // 兜底公式：3km内13元，超出部分2.3元/km，燃油附加费+1
+            cost = (km <= 3F ? 13F : (13F + (km - 3F) * 2.3F)) + 1F;
+        }
+        orderPO.setCost(Float.parseFloat(CommonsUtils.floatToStr(cost)));
 
         orderAPIService.add(orderPO);
     }

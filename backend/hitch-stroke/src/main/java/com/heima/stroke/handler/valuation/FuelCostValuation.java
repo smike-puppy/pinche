@@ -10,6 +10,13 @@ public class FuelCostValuation implements Valuation {
 
     @Override
     public float calculation(float km) {
-        return 0;
+        float price = 0F;
+        if (valuation != null) {
+            price += valuation.calculation(km);
+        }
+
+        // 燃油附加费一次性收取
+        price += 1F;
+        return price;
     }
 }
