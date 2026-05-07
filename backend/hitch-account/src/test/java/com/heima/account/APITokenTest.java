@@ -1,5 +1,6 @@
 package com.heima.account;
 
+import com.heima.account.configuration.APIConfigProperties;
 import okhttp3.*;
 // 【关键修改 1】：必须导入 jupiter 的 Test
 import org.junit.jupiter.api.Test;

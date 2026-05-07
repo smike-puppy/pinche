@@ -49,7 +49,7 @@ spring:
       database: location
 baidu:
   map:
-    ak: MkIZ2ME6zhPNU1o3BnIzq38Vo38WPz8X
+    ak: c75qzcX3HTwxMGQko5vquinz52RH3FHF
     api: https://api.map.baidu.com/routematrix/v2/driving
 
 #logging:

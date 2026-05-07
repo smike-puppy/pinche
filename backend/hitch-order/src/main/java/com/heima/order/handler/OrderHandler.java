@@ -66,11 +66,11 @@ public class OrderHandler {
         //乘客
         if (orderVO.getRole() == 0) {
             orderPO.setPassengerId(orderVO.getCurrentUserId());
-            orderPO.setStatus(1);
+            orderPO.setStatus(0);
             //司机
         } else if (orderVO.getRole() == 1) {
             orderPO.setDriverId(orderVO.getCurrentUserId());
-            orderPO.setStatus(1);
+            orderPO.setStatus(0);
         }
         List<OrderPO> orderPOList = orderAPIService.selectAvailableList(orderPO);
         List<OrderVO> orderVOList = new ArrayList<>();
