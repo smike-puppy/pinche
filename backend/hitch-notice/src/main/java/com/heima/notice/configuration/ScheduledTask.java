@@ -1,6 +1,5 @@
 package com.heima.notice.configuration;
 
-
 import com.alibaba.fastjson.JSON;
 import com.heima.modules.po.NoticePO;
 import com.heima.notice.service.NoticeService;
@@ -12,7 +11,6 @@ import org.springframework.stereotype.Component;
 
 import javax.annotation.PostConstruct;
 import javax.websocket.Session;
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -20,9 +18,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
-/**
- * 定时任务 推送暂存消息
- */
 @Component
 public class ScheduledTask {
 
@@ -35,17 +30,24 @@ public class ScheduledTask {
 
     @PostConstruct
     public void init() {
-        //TODO:任务5.2-推送未读消息
-        //定时调度，获取mongodb里的未读消息，推送给对应用户
         executorService.scheduleAtFixedRate(() -> {
-            //获取所有在线的用户accountId，提示：WebSocketServer里有用户链接的池子
+            try {
+                // 获取所有在线用户
+                Set<String> onlineUsers = WebSocketServer.sessionPools.keySet();
+                if (onlineUsers.isEmpty()) return;
 
-            //在MongoDB中获取需要推送的消息，noticeService里的方法研究一下，可以帮到你
+                List<NoticePO> unreadList = noticeService.getNoticeByAccountIds(new ArrayList<>(onlineUsers));
 
-            //遍历所有消息，逐个发送消息到浏览器
-            //方法：session.getBasicRemote().sendText(json);
-
-        }, 0,1 , TimeUnit.SECONDS);
+                for (NoticePO notice : unreadList) {
+                    Session session = WebSocketServer.sessionPools.get(notice.getReceiverId());
+                    if (session != null && session.isOpen()) {
+                        String json = JSON.toJSONString(notice);
+                        session.getBasicRemote().sendText(json);
+                    }
+                }
+            } catch (Exception e) {
+                logger.error("定时推送未读消息异常", e);
+            }
+        }, 0, 1, TimeUnit.SECONDS);   // 每1秒执行一次
     }
-
 }
